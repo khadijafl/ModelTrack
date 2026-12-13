@@ -1,0 +1,12 @@
+
+venv/
+.venv/
+__pycache__/
+*.pyc
+.git/
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+mlruns/
+mlartifacts/
+data/

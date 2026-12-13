@@ -1,0 +1,26 @@
+# Environnement Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Variables sensibles
+.env
+
+# MLflow
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Données
+data/
+
+# DVC cache
+.dvc/cache/
+
+# IDE
+.vscode/
+.idea/
+
+# Tests
+.pytest_cache/

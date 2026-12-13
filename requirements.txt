@@ -1,0 +1,14 @@
+
+streamlit
+mlflow
+dvc
+scikit-learn
+pandas
+numpy
+plotly
+GitPython
+PyYAML
+python-dotenv
+fastapi
+uvicorn[standard]
+httpx
