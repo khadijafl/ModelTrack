@@ -1,0 +1,5 @@
+outs:
+- md5: 506baf5cff0902edb9184db83963156c
+  size: 497173
+  hash: md5
+  path: digits.csv

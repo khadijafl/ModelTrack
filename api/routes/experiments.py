@@ -1,10 +1,12 @@
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException
 from mlflow.tracking import MlflowClient
-from app.config import MLFLOW_TRACKING_URI
 from pydantic import BaseModel, Field
 import mlflow
 
+from app.config import MLFLOW_TRACKING_URI
 from models.training import train_model
 
 
@@ -23,13 +25,43 @@ client = MlflowClient(
 )
 
 
+# --------------------------------------------------
+# MODELE DE REQUETE
+# --------------------------------------------------
+
 class TrainingRequest(BaseModel):
+
+    dataset_name: Literal[
+        "breast_cancer",
+        "iris",
+        "wine",
+        "digits"
+    ] = "breast_cancer"
+
+    model_name: Literal[
+        "Logistic Regression",
+        "Decision Tree",
+        "Random Forest",
+        "KNN",
+        "SVM",
+        "Gradient Boosting"
+    ] = "Random Forest"
+
     n_estimators: int = Field(default=100, ge=1, le=1000)
     max_depth: int = Field(default=5, ge=1, le=100)
 
+    hyperparameters: dict[str, int | float | str] = Field(
+        default_factory=dict
+    )
+
+
+# --------------------------------------------------
+# LISTE DES EXPERIENCES
+# --------------------------------------------------
 
 @router.get("/")
 def get_experiments():
+
     try:
         experiments = client.search_experiments()
 
@@ -46,8 +78,13 @@ def get_experiments():
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# --------------------------------------------------
+# RUNS D'UNE EXPERIENCE
+# --------------------------------------------------
+
 @router.get("/{experiment_id}/runs")
 def get_experiment_runs(experiment_id: str):
+
     try:
         runs = client.search_runs(
             experiment_ids=[experiment_id],
@@ -71,8 +108,13 @@ def get_experiment_runs(experiment_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+# --------------------------------------------------
+# DETAILS D'UN RUN
+# --------------------------------------------------
+
 @router.get("/runs/{run_id}")
 def get_run_details(run_id: str):
+
     try:
         run = client.get_run(run_id)
 
@@ -98,8 +140,13 @@ def get_run_details(run_id: str):
         )
 
 
+# --------------------------------------------------
+# COMPARAISON DES RUNS
+# --------------------------------------------------
+
 @router.get("/compare")
 def compare_runs(run_ids: str):
+
     try:
         ids = [
             run_id.strip()
@@ -137,17 +184,41 @@ def compare_runs(run_ids: str):
         )
 
 
+# --------------------------------------------------
+# LANCEMENT D'UN ENTRAINEMENT
+# --------------------------------------------------
+
 @training_router.post("/train")
 def start_training(request: TrainingRequest):
+
     try:
+
         mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
         mlflow.set_experiment("ModelTrack Experiments")
 
-        accuracy, precision, recall = train_model(
-            n_estimators=request.n_estimators,
-            max_depth=request.max_depth
+        parameters = request.hyperparameters.copy()
+
+        # Compatibilité avec les anciens paramètres Random Forest
+        n_estimators = parameters.get(
+            "n_estimators",
+            request.n_estimators
         )
 
+        max_depth = parameters.get(
+            "max_depth",
+            request.max_depth
+        )
+
+        # Entraînement dynamique
+        accuracy, precision, recall = train_model(
+            dataset_name=request.dataset_name,
+            model_name=request.model_name,
+            n_estimators=int(n_estimators),
+            max_depth=int(max_depth),
+            hyperparameters=parameters
+        )
+
+        # Récupérer le dernier Run enregistré
         experiment = client.get_experiment_by_name(
             "ModelTrack Experiments"
         )
@@ -167,11 +238,9 @@ def start_training(request: TrainingRequest):
         return {
             "message": "Entraînement terminé avec succès",
             "run_id": runs[0].info.run_id,
-            "model": "RandomForest",
-            "parameters": {
-                "n_estimators": request.n_estimators,
-                "max_depth": request.max_depth
-            },
+            "model": request.model_name,
+            "dataset": request.dataset_name,
+            "parameters": parameters,
             "metrics": {
                 "accuracy": accuracy,
                 "precision": precision,

@@ -12,7 +12,7 @@ API_URL = os.getenv(
 
 def show_history():
 
-    st.title("📚 Historique des expériences")
+    st.title("Historique des expériences")
 
     st.write(
         "Consulte les entraînements enregistrés "
@@ -63,32 +63,49 @@ def show_history():
         history_data = []
 
         for run in runs:
+
+            params = run.get("params", {})
+            metrics = run.get("metrics", {})
+
             history_data.append({
-                "run_id": run["run_id"],
-                "status": run["status"],
-                "start_time": run["start_time"],
-                "model": run["params"].get("model", "-"),
-                "n_estimators": run["params"].get("n_estimators", "-"),
-                "max_depth": run["params"].get("max_depth", "-"),
-                "accuracy": run["metrics"].get("accuracy"),
-                "precision": run["metrics"].get("precision"),
-                "recall": run["metrics"].get("recall")
+                "Run ID": run.get("run_id", "-"),
+                "Statut": run.get("status", "-"),
+                "Date": run.get("start_time"),
+                "Modèle": params.get("model", "-"),
+                "Dataset": params.get(
+                    "dataset_name",
+                    params.get("dataset", "-")
+                ),
+                "Nombre d'arbres": params.get(
+                    "n_estimators", "—"
+                ),
+                "Profondeur maximale": params.get(
+                    "max_depth", "—"
+                ),
+                "Accuracy": metrics.get("accuracy"),
+                "Precision": metrics.get("precision"),
+                "Recall": metrics.get("recall")
             })
 
         history = pd.DataFrame(history_data)
 
-        # 4. Formater la date
-        history["start_time"] = pd.to_datetime(
-            history["start_time"],
-            unit="ms"
+        # 4. Formater les dates
+        history["Date"] = pd.to_datetime(
+            history["Date"],
+            unit="ms",
+            errors="coerce"
         ).dt.strftime("%d/%m/%Y %H:%M:%S")
 
         # 5. Formater les métriques en pourcentage
-        for col in ["accuracy", "precision", "recall"]:
+        for col in ["Accuracy", "Precision", "Recall"]:
             history[col] = history[col].apply(
-                lambda x: f"{x:.2%}" if x is not None else "-"
+                lambda x: (
+                    f"{float(x):.2%}"
+                    if x is not None else "—"
+                )
             )
 
+        # 6. Afficher le tableau
         st.subheader("Entraînements enregistrés")
 
         st.dataframe(
@@ -102,7 +119,7 @@ def show_history():
             len(runs)
         )
 
-        # 6. Consulter les détails d'un Run
+        # 7. Consulter les détails d'un Run
         st.subheader("Détails d'une exécution")
 
         selected_run = st.selectbox(
@@ -124,11 +141,11 @@ def show_history():
 
             with col1:
                 st.write("**Paramètres**")
-                st.json(run_details["params"])
+                st.json(run_details.get("params", {}))
 
             with col2:
                 st.write("**Métriques**")
-                st.json(run_details["metrics"])
+                st.json(run_details.get("metrics", {}))
 
             st.caption(
                 f"Identifiant : {selected_run}"
@@ -148,3 +165,6 @@ def show_history():
 
     except httpx.RequestError as e:
         st.error(f"Erreur de communication : {e}")
+
+    except (KeyError, TypeError, ValueError) as e:
+        st.error(f"Erreur lors de la lecture des données : {e}")

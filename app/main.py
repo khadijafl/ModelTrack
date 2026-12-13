@@ -1,84 +1,91 @@
 
 import streamlit as st
-import mlflow
 
-from config import APP_TITLE, APP_VERSION, MLFLOW_ARTIFACT_ROOT, MLFLOW_TRACKING_URI
+from app.config import APP_TITLE, APP_VERSION
 from pages.experiments import show_experiments
+from pages.comparison import show_comparison
+from pages.history import show_history
+from pages.dashboard import show_dashboard
 
-# Configuration MLflow
-mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
-
-EXPERIMENT_NAME = "ModelTrack Experiments"
-
-experiment = mlflow.get_experiment_by_name(EXPERIMENT_NAME)
-
-if experiment is None:
-    mlflow.create_experiment(
-        name=EXPERIMENT_NAME,
-        artifact_location=MLFLOW_ARTIFACT_ROOT
-    )
-
-mlflow.set_experiment(EXPERIMENT_NAME)
-
-# Configuration Streamlit
+# Configuration générale
 st.set_page_config(
     page_title=APP_TITLE,
-    page_icon="📊",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# Navigation
-st.sidebar.title("Navigation")
 
-page = st.sidebar.radio(
-    "Choisir un module",
-    ["Accueil", "Expérimentation","Historique", "Comparaison"]
-)
+# Style général
+st.markdown("""
+<style>
+    .stApp {
+        background-color: #F5F7FB;
+    }
 
-# Affichage conditionnel des pages
-if page == "Accueil":
+    [data-testid="stSidebar"] {
+        background-color: #101D35;
+    }
 
-    st.title("📊 ModelTrack")
+    [data-testid="stSidebar"] * {
+        color: #FFFFFF;
+    }
 
-    st.subheader(
-        "Plateforme MLOps pour la traçabilité "
-        "et la reproductibilité des modèles d'IA"
+    .main-title {
+        color: #142B4A;
+        font-size: 30px;
+        font-weight: 700;
+        margin-bottom: 4px;
+    }
+
+    .main-subtitle {
+        color: #718096;
+        font-size: 14px;
+    }
+
+    div[data-testid="stMetric"] {
+        background-color: white;
+        border: 1px solid #E5EAF1;
+        padding: 18px;
+        border-radius: 10px;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+
+# Navigation latérale
+with st.sidebar:
+    st.markdown(
+        "<h2 style='color:white;'>MODELTRACK</h2>",
+        unsafe_allow_html=True
     )
+    st.caption(f"Plateforme MLOps · Version {APP_VERSION}")
+    st.divider()
 
-    st.write(
-        "Bienvenue sur ModelTrack ! Cette plateforme permet "
-        "de suivre les expériences de Machine Learning, "
-        "comparer les modèles et assurer leur reproductibilité."
+    selected_page = st.radio(
+        "NAVIGATION",
+        [
+            "Dashboard",
+            "Expérimentation",
+            "Comparaison",
+            "Historique"
+        ],
+        label_visibility="visible"
     )
 
     st.divider()
+    st.caption("Machine Learning Operations")
 
-    col1, col2, col3 = st.columns(3)
 
-    col1.metric("Expériences", "0")
-    col2.metric("Exécutions", "0")
-    col3.metric("Modèles", "0")
+# Affichage des pages
 
-    st.divider()
-
-    st.header("Modules de la plateforme")
-
-    st.markdown("""
-    - **Expérimentation :** lancer et suivre les entraînements.
-    - **Traçabilité :** conserver les paramètres, métriques et versions.
-    - **Comparaison :** comparer les performances des modèles.
-    - **Gestion des modèles :** consulter les versions enregistrées.
-    - **Reproductibilité :** retrouver et relancer une expérience.
-    - **Dashboard :** visualiser les résultats.
-    """)
-
-    st.caption(f"Version {APP_VERSION}")
-
-elif page == "Expérimentation":
+if selected_page == "Dashboard":
+    show_dashboard()
+    
+if selected_page == "Expérimentation":
     show_experiments()
-elif page == "Historique":
-    from pages.history import show_history
-    show_history()
-elif page == "Comparaison":
-    from pages.comparison import show_comparison
+
+elif selected_page == "Comparaison":
     show_comparison()
+
+elif selected_page == "Historique":
+    show_history()
