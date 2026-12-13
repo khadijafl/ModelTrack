@@ -2,17 +2,20 @@
 from fastapi import APIRouter, HTTPException
 from mlflow.tracking import MlflowClient
 from app.config import MLFLOW_TRACKING_URI
-import mlflow
 from pydantic import BaseModel, Field
-from models.training import train_model
 import mlflow
 
-from pydantic import BaseModel, Field
 from models.training import train_model
+
 
 router = APIRouter(
     prefix="/api/experiments",
     tags=["Experiments"]
+)
+
+training_router = APIRouter(
+    prefix="/api",
+    tags=["Training"]
 )
 
 client = MlflowClient(
@@ -20,9 +23,13 @@ client = MlflowClient(
 )
 
 
+class TrainingRequest(BaseModel):
+    n_estimators: int = Field(default=100, ge=1, le=1000)
+    max_depth: int = Field(default=5, ge=1, le=100)
+
+
 @router.get("/")
 def get_experiments():
-
     try:
         experiments = client.search_experiments()
 
@@ -36,10 +43,8 @@ def get_experiments():
         ]
 
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @router.get("/{experiment_id}/runs")
 def get_experiment_runs(experiment_id: str):
@@ -63,11 +68,9 @@ def get_experiment_runs(experiment_id: str):
         ]
 
     except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
-    
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/runs/{run_id}")
 def get_run_details(run_id: str):
     try:
@@ -93,6 +96,7 @@ def get_run_details(run_id: str):
             status_code=404,
             detail="Run introuvable"
         )
+
 
 @router.get("/compare")
 def compare_runs(run_ids: str):
@@ -132,33 +136,18 @@ def compare_runs(run_ids: str):
             detail="Un ou plusieurs Runs sont introuvables."
         )
 
-# Route indépendante pour les entraînements
-training_router = APIRouter(
-    prefix="/api",
-    tags=["Training"]
-)
-
-
-class TrainingRequest(BaseModel):
-    n_estimators: int = Field(default=100, ge=1, le=1000)
-    max_depth: int = Field(default=5, ge=1, le=100)
-
 
 @training_router.post("/train")
 def start_training(request: TrainingRequest):
     try:
-        # Utiliser la même base MLflow que Streamlit
         mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
-
         mlflow.set_experiment("ModelTrack Experiments")
 
-        # Lancer l'entraînement existant
         accuracy, precision, recall = train_model(
             n_estimators=request.n_estimators,
             max_depth=request.max_depth
         )
 
-        # Récupérer le Run créé dans MLflow
         experiment = client.get_experiment_by_name(
             "ModelTrack Experiments"
         )
@@ -168,6 +157,12 @@ def start_training(request: TrainingRequest):
             order_by=["start_time DESC"],
             max_results=1
         )
+
+        if not runs:
+            raise HTTPException(
+                status_code=500,
+                detail="Aucune exécution MLflow trouvée."
+            )
 
         return {
             "message": "Entraînement terminé avec succès",
@@ -184,63 +179,8 @@ def start_training(request: TrainingRequest):
             }
         }
 
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=str(e)
-        )
-
-# Route indépendante pour les entraînements
-training_router = APIRouter(
-    prefix="/api",
-    tags=["Training"]
-)
-
-
-class TrainingRequest(BaseModel):
-    n_estimators: int = Field(default=100, ge=1, le=1000)
-    max_depth: int = Field(default=5, ge=1, le=100)
-
-
-@training_router.post("/train")
-def start_training(request: TrainingRequest):
-    try:
-        # Utiliser la même base MLflow que Streamlit
-        mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
-
-        mlflow.set_experiment("ModelTrack Experiments")
-
-        # Lancer l'entraînement existant
-        accuracy, precision, recall = train_model(
-            n_estimators=request.n_estimators,
-            max_depth=request.max_depth
-        )
-
-        # Récupérer le Run créé dans MLflow
-        experiment = client.get_experiment_by_name(
-            "ModelTrack Experiments"
-        )
-
-        runs = client.search_runs(
-            experiment_ids=[experiment.experiment_id],
-            order_by=["start_time DESC"],
-            max_results=1
-        )
-
-        return {
-            "message": "Entraînement terminé avec succès",
-            "run_id": runs[0].info.run_id,
-            "model": "RandomForest",
-            "parameters": {
-                "n_estimators": request.n_estimators,
-                "max_depth": request.max_depth
-            },
-            "metrics": {
-                "accuracy": accuracy,
-                "precision": precision,
-                "recall": recall
-            }
-        }
+    except HTTPException:
+        raise
 
     except Exception as e:
         raise HTTPException(
