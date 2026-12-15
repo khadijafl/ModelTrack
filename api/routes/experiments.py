@@ -8,7 +8,8 @@ import mlflow
 
 from app.config import MLFLOW_TRACKING_URI
 from models.training import train_model
-
+from api.config import AVAILABLE_DATASETS, AVAILABLE_MODELS
+from pydantic import BaseModel, Field, field_validator
 
 router = APIRouter(
     prefix="/api/experiments",
@@ -29,23 +30,14 @@ client = MlflowClient(
 # MODELE DE REQUETE
 # --------------------------------------------------
 
+
+from api.config import AVAILABLE_DATASETS, AVAILABLE_MODELS
+
+
 class TrainingRequest(BaseModel):
 
-    dataset_name: Literal[
-        "breast_cancer",
-        "iris",
-        "wine",
-        "digits"
-    ] = "breast_cancer"
-
-    model_name: Literal[
-        "Logistic Regression",
-        "Decision Tree",
-        "Random Forest",
-        "KNN",
-        "SVM",
-        "Gradient Boosting"
-    ] = "Random Forest"
+    dataset_name: str = "breast_cancer"
+    model_name: str = "Random Forest"
 
     n_estimators: int = Field(default=100, ge=1, le=1000)
     max_depth: int = Field(default=5, ge=1, le=100)
@@ -53,6 +45,20 @@ class TrainingRequest(BaseModel):
     hyperparameters: dict[str, int | float | str] = Field(
         default_factory=dict
     )
+
+    @field_validator("dataset_name")
+    @classmethod
+    def validate_dataset(cls, value):
+        if value not in AVAILABLE_DATASETS:
+            raise ValueError(f"Dataset non disponible : {value}")
+        return value
+
+    @field_validator("model_name")
+    @classmethod
+    def validate_model(cls, value):
+        if value not in AVAILABLE_MODELS:
+            raise ValueError(f"Modèle non disponible : {value}")
+        return value
 
 
 # --------------------------------------------------
